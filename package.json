@@ -1,0 +1,16 @@
+{
+  "name": "fakeo",
+  "version": "1.0.0",
+  "description": "Juego diario de noticias reales vs falsas",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "generate": "node generate.js"
+  },
+  "dependencies": {
+    "dotenv": "^17.4.2",
+    "express": "^4.18.2",
+    "node-cron": "^3.0.3",
+    "node-fetch": "^2.7.0"
+  }
+}

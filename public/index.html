@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FAKEO — El juego diario</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1a1410;
+    --paper: #f5f0e8;
+    --cream: #ede8dc;
+    --red: #c0392b;
+    --green: #1a6b3a;
+    --gold: #b8952a;
+    --muted: #7a7060;
+    --border: #ccc4b0;
+    --font-head: 'Playfair Display', serif;
+    --font-body: 'DM Sans', sans-serif;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--paper); color:var(--ink); font-family:var(--font-body); min-height:100vh; }
+  body::before {
+    content:''; position:fixed; inset:0; pointer-events:none; z-index:0;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  }
+  .page { max-width:700px; margin:0 auto; padding:0 20px 60px; position:relative; z-index:1; }
+
+  /* MASTHEAD */
+  .masthead { border-bottom:4px double var(--ink); padding:28px 0 16px; text-align:center; }
+  .masthead-meta { display:flex; justify-content:space-between; font-size:10px; letter-spacing:2px; text-transform:uppercase; color:var(--muted); margin-bottom:10px; }
+  .paper-name { font-family:var(--font-head); font-size:clamp(48px,11vw,84px); font-weight:900; line-height:.9; letter-spacing:-2px; }
+  .paper-name em { color:var(--red); font-style:italic; }
+  .paper-tagline { font-size:11px; text-transform:uppercase; letter-spacing:5px; color:var(--muted); margin-top:10px; border-top:1px solid var(--border); border-bottom:1px solid var(--border); padding:5px 0; }
+
+  .date-strip { background:var(--ink); color:var(--paper); text-align:center; padding:7px; font-size:11px; letter-spacing:3px; text-transform:uppercase; margin-bottom:18px; }
+  .countdown-bar { display:flex; align-items:center; justify-content:center; gap:8px; font-size:11px; color:var(--muted); letter-spacing:2px; text-transform:uppercase; margin-bottom:20px; }
+  .cdv { color:var(--ink); font-weight:700; font-variant-numeric:tabular-nums; }
+
+  .rules-box { border:2px solid var(--ink); padding:15px 20px; margin-bottom:24px; position:relative; }
+  .rules-box::before { content:'LAS REGLAS'; position:absolute; top:-9px; left:16px; background:var(--paper); padding:0 8px; font-size:10px; letter-spacing:3px; text-transform:uppercase; color:var(--muted); }
+  .rules-text { font-size:13.5px; line-height:1.7; color:var(--muted); }
+  .rules-text strong { color:var(--ink); }
+
+  /* LOADING */
+  #loading { display:none; text-align:center; padding:60px 20px; }
+  .press { display:flex; justify-content:center; gap:7px; margin-bottom:20px; }
+  .press-dot { width:10px; height:10px; background:var(--ink); border-radius:50%; animation:bounce 1.2s ease-in-out infinite; }
+  .press-dot:nth-child(2){animation-delay:.2s} .press-dot:nth-child(3){animation-delay:.4s}
+  @keyframes bounce { 0%,80%,100%{transform:translateY(0);opacity:.3} 40%{transform:translateY(-10px);opacity:1} }
+  .loading-text { font-family:var(--font-head); font-size:22px; font-style:italic; color:var(--muted); }
+  .loading-step { font-size:11px; color:var(--border); letter-spacing:2px; text-transform:uppercase; margin-top:8px; }
+
+  .section-rule { display:flex; align-items:center; gap:12px; margin-bottom:16px; }
+  .section-rule::before,.section-rule::after { content:''; flex:1; height:1px; background:var(--border); }
+  .section-label { font-size:10px; text-transform:uppercase; letter-spacing:4px; color:var(--muted); white-space:nowrap; text-align:center; max-width:80%; }
+
+  /* IMAGE */
+  .image-hero { width:100%; height:220px; object-fit:cover; border:2px solid var(--ink); margin-bottom:4px; display:block; background:var(--cream); }
+  .image-caption { font-size:10px; color:var(--muted); letter-spacing:2px; text-transform:uppercase; text-align:center; margin-bottom:20px; }
+
+  /* CARDS */
+  .news-stack { border:2px solid var(--ink); margin-bottom:22px; }
+  .news-card { padding:18px 22px; border-bottom:1px solid var(--border); cursor:pointer; transition:background .15s; position:relative; user-select:none; }
+  .news-card:last-child { border-bottom:none; }
+  .news-card:hover { background:var(--cream); }
+  .news-card.selected { background:var(--ink); color:var(--paper); }
+  .news-card.selected .card-meta { color:rgba(245,240,232,.5); }
+  .news-card.rev-fake { background:#fdf0ef!important; border-left:5px solid var(--red)!important; color:var(--ink)!important; cursor:default; }
+  .news-card.rev-real { background:#f0faf3!important; border-left:5px solid var(--green)!important; color:var(--ink)!important; cursor:default; }
+  .news-card.rev-fake .card-meta,.news-card.rev-real .card-meta { color:var(--muted)!important; }
+  .card-inner { display:flex; align-items:flex-start; gap:14px; }
+  .card-num { font-family:var(--font-head); font-size:28px; font-weight:900; line-height:1; min-width:22px; color:var(--border); transition:color .15s; }
+  .news-card.selected .card-num { color:rgba(245,240,232,.3); }
+  .news-card:hover .card-num { color:var(--muted); }
+  .card-body { flex:1; }
+  .card-headline { font-family:var(--font-head); font-size:16px; font-weight:700; line-height:1.35; margin-bottom:5px; }
+  .card-meta { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:1.5px; }
+  .card-verdict { position:absolute; right:16px; top:50%; transform:translateY(-50%); font-size:10px; font-weight:700; letter-spacing:2px; text-transform:uppercase; padding:3px 9px; border:1.5px solid; display:none; background:white; }
+  .card-verdict.fake { color:var(--red); border-color:var(--red); }
+  .card-verdict.real { color:var(--green); border-color:var(--green); }
+  .checkmark { position:absolute; right:16px; top:50%; transform:translateY(-50%); width:20px; height:20px; background:var(--paper); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:11px; color:var(--ink); opacity:0; transition:opacity .15s; }
+  .news-card.selected .checkmark { opacity:1; }
+
+  /* SUBMIT */
+  .submit-area { text-align:center; margin-bottom:24px; }
+  .submit-hint { font-size:12px; color:var(--muted); letter-spacing:2px; text-transform:uppercase; margin-bottom:14px; min-height:18px; }
+  .btn-submit { font-family:var(--font-head); font-size:18px; font-style:italic; font-weight:700; padding:13px 46px; background:var(--ink); color:var(--paper); border:none; cursor:pointer; position:relative; top:0; box-shadow:4px 4px 0 var(--muted); transition:all .15s; }
+  .btn-submit:hover:not(:disabled) { top:2px; box-shadow:2px 2px 0 var(--muted); }
+  .btn-submit:disabled { background:var(--border); color:var(--muted); cursor:not-allowed; box-shadow:none; top:0; }
+
+  /* RESULT */
+  #result-section { display:none; animation:fadeUp .4s ease; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+  .result-box { border:3px double var(--ink); padding:26px 22px; text-align:center; margin-bottom:20px; background:var(--cream); }
+  .result-verdict { font-family:var(--font-head); font-size:clamp(30px,8vw,54px); font-weight:900; line-height:1; margin-bottom:8px; }
+  .result-verdict.win{color:var(--green)} .result-verdict.lose{color:var(--red)} .result-verdict.partial{color:var(--gold)}
+  .result-sub { font-size:14px; color:var(--muted); font-style:italic; margin-bottom:16px; line-height:1.6; }
+  .result-score-row { display:flex; justify-content:center; gap:36px; padding:14px 0; border-top:1px solid var(--border); border-bottom:1px solid var(--border); margin-bottom:16px; }
+  .score-cell { text-align:center; }
+  .score-num { font-family:var(--font-head); font-size:36px; font-weight:900; line-height:1; }
+  .score-num.green{color:var(--green)} .score-num.red{color:var(--red)}
+  .score-lbl { font-size:10px; text-transform:uppercase; letter-spacing:3px; color:var(--muted); margin-top:2px; }
+  .explanation-box { border:1px solid var(--border); padding:16px 20px; font-size:14px; line-height:1.75; color:var(--muted); background:white; margin-bottom:20px; }
+  .explanation-box strong { color:var(--ink); }
+  .share-box { background:var(--ink); color:var(--paper); padding:20px 24px; text-align:center; }
+  .share-label { font-size:10px; letter-spacing:3px; text-transform:uppercase; color:rgba(245,240,232,.4); margin-bottom:10px; }
+  .share-text { font-family:'Courier New',monospace; font-size:20px; letter-spacing:5px; margin-bottom:14px; }
+  .btn-share { font-family:var(--font-body); font-size:12px; font-weight:600; letter-spacing:2px; text-transform:uppercase; padding:10px 28px; background:var(--paper); color:var(--ink); border:none; cursor:pointer; }
+  .btn-share:hover { opacity:.85; }
+  .next-edition { text-align:center; padding:18px; font-size:11px; color:var(--muted); letter-spacing:2px; text-transform:uppercase; }
+  .next-edition strong { color:var(--ink); }
+
+  /* ALREADY PLAYED */
+  #already-played { display:none; text-align:center; padding:30px 20px; }
+  .played-title { font-family:var(--font-head); font-size:28px; font-weight:900; margin-bottom:8px; }
+  .played-sub { font-size:14px; color:var(--muted); margin-bottom:20px; line-height:1.6; }
+  .prev-box { border:2px solid var(--ink); padding:20px 32px; display:inline-block; }
+
+  /* ERROR */
+  #error-area { display:none; text-align:center; padding:50px 20px; }
+  .err-title { font-family:var(--font-head); font-size:26px; font-style:italic; color:var(--red); margin-bottom:10px; }
+  .err-sub { font-size:14px; color:var(--muted); margin-bottom:20px; }
+  .btn-retry { font-family:var(--font-body); font-size:12px; font-weight:600; letter-spacing:2px; text-transform:uppercase; padding:11px 28px; background:var(--ink); color:var(--paper); border:none; cursor:pointer; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="masthead">
+    <div class="masthead-meta">
+      <span id="edition-label">Edición #—</span>
+      <span id="today-label">—</span>
+    </div>
+    <div class="paper-name">FAKE<em>EO</em></div>
+    <div class="paper-tagline">El juego diario de noticias — ¿Qué es verdad? ¿Qué es mentira?</div>
+  </div>
+  <div class="date-strip" id="date-strip">Cargando...</div>
+  <div class="countdown-bar">⏱ Próxima edición en <span class="cdv" id="cd1">--:--:--</span></div>
+
+  <div class="rules-box">
+    <p class="rules-text">Cada día, <strong>tres noticias</strong>. Algunas reales, otras inventadas. <strong>Selecciona las que crees que son falsas</strong> y confirma. A veces hay una fake, a veces dos, a veces ninguna. <strong>Una sola oportunidad al día.</strong></p>
+  </div>
+
+  <div id="loading">
+    <div class="press"><div class="press-dot"></div><div class="press-dot"></div><div class="press-dot"></div></div>
+    <div class="loading-text">Preparando la edición de hoy...</div>
+    <div class="loading-step" id="load-step">Cargando noticias</div>
+  </div>
+
+  <div id="error-area">
+    <div class="err-title">Error de imprenta</div>
+    <div class="err-sub" id="err-msg">No se pudieron cargar las noticias.</div>
+    <button class="btn-retry" onclick="init()">Reintentar</button>
+  </div>
+
+  <div id="already-played">
+    <div style="font-size:38px;margin-bottom:12px">📰</div>
+    <div class="played-title">Ya jugaste hoy</div>
+    <div class="played-sub">Vuelve mañana para la nueva edición.<br>Tu resultado de hoy:</div>
+    <div class="prev-box" id="prev-box"></div>
+    <div class="next-edition" style="margin-top:18px">Nueva edición en <strong><span class="cdv" id="cd2">--:--:--</span></strong></div>
+  </div>
+
+  <div id="game-area" style="display:none">
+    <div class="section-rule"><span class="section-label" id="mode-label">¿Cuál es la noticia inventada?</span></div>
+    <img id="hero-img" class="image-hero" style="display:none" alt="Imagen del día">
+    <div class="image-caption" id="img-caption" style="display:none"></div>
+    <div class="news-stack" id="news-stack"></div>
+    <div class="submit-area">
+      <div class="submit-hint" id="submit-hint">Selecciona las noticias que crees que son falsas</div>
+      <button class="btn-submit" id="btn-submit" onclick="submitAnswer()" disabled>Publicar veredicto</button>
+    </div>
+  </div>
+
+  <div id="result-section">
+    <div class="result-box">
+      <div class="result-verdict" id="r-verdict"></div>
+      <div class="result-sub" id="r-sub"></div>
+      <div class="result-score-row">
+        <div class="score-cell"><div class="score-num green" id="r-ok">0</div><div class="score-lbl">Correctas</div></div>
+        <div class="score-cell"><div class="score-num red" id="r-err">0</div><div class="score-lbl">Errores</div></div>
+      </div>
+    </div>
+    <div class="explanation-box" id="r-expl"></div>
+    <div class="share-box">
+      <div class="share-label">Comparte tu resultado</div>
+      <div class="share-text" id="r-share"></div>
+      <button class="btn-share" onclick="copyShare()">📋 Copiar y compartir</button>
+    </div>
+    <div class="next-edition">Nueva edición en <strong><span class="cdv" id="cd3">--:--:--</span></strong></div>
+  </div>
+
+</div>
+<script>
+// ── CONFIG ────────────────────────────────────────────────────────────────────
+// En producción esto apunta a tu servidor en Render
+// En local: http://localhost:3000
+const API_BASE = '';  // vacío = misma URL que el frontend (perfecto para Render)
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+function getTodayKey(){
+  const d=new Date();
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,'0')}-${String(d.getUTCDate()).padStart(2,'0')}`;
+}
+function secsTillMidnight(){ const m=new Date(); m.setUTCHours(24,0,0,0); return Math.max(0,Math.floor((m-new Date())/1000)); }
+function fmt(s){ const h=Math.floor(s/3600),m=Math.floor(s%3600/60),ss=s%60; return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(ss).padStart(2,'0')}`; }
+function startCountdown(){ setInterval(()=>{ const s=fmt(secsTillMidnight()); ['cd1','cd2','cd3'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=s;}); },1000); }
+
+function lsGet(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch{ return null; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch{} }
+
+function show(id){document.getElementById(id).style.display='block';}
+function hide(id){document.getElementById(id).style.display='none';}
+function step(t){const el=document.getElementById('load-step');if(el)el.textContent=t;}
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+let GAME=null, EDITION=null, selected=new Set(), answered=false;
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+async function init(){
+  hide('error-area'); hide('already-played'); hide('game-area'); hide('result-section');
+  show('loading');
+  startCountdown();
+
+  const todayKey = getTodayKey();
+
+  // Ya jugó hoy?
+  const played = lsGet(`played:${todayKey}`);
+  if(played){
+    hide('loading');
+    showAlreadyPlayed(played);
+    return;
+  }
+
+  try {
+    step('Cargando noticias del día...');
+    const res  = await fetch(`${API_BASE}/api/today`);
+    if(!res.ok) throw new Error(`Error ${res.status}`);
+    const data = await res.json();
+
+    GAME    = data;
+    EDITION = data.edition;
+
+    document.getElementById('edition-label').textContent = `Edición #${data.edition}`;
+    const dateStr = new Date(data.date+'T12:00:00Z').toLocaleDateString('es-ES',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+    document.getElementById('today-label').textContent = dateStr;
+    document.getElementById('date-strip').textContent  = `Edición #${data.edition} · ${dateStr.toUpperCase()}`;
+
+    hide('loading');
+    renderGame();
+
+  } catch(err){
+    console.error(err);
+    hide('loading');
+    document.getElementById('err-msg').textContent = `No se pudieron cargar las noticias. (${err.message})`;
+    show('error-area');
+  }
+}
+
+// ── RENDER ────────────────────────────────────────────────────────────────────
+function renderGame(){
+  document.getElementById('mode-label').textContent = GAME.instructions || '¿Cuál es la noticia inventada?';
+
+  if(GAME.imageKeyword){
+    const kw  = encodeURIComponent(GAME.imageKeyword);
+    const img = document.getElementById('hero-img');
+    // Unsplash source API — imagen aleatoria del tema
+    img.src = `https://source.unsplash.com/700x220/?${kw}`;
+    img.style.display='block';
+    img.onerror=()=>{ img.style.display='none'; document.getElementById('img-caption').style.display='none'; };
+    const cap = document.getElementById('img-caption');
+    cap.textContent = GAME.imageCaption || GAME.imageKeyword;
+    cap.style.display='block';
+  }
+
+  const stack = document.getElementById('news-stack');
+  stack.innerHTML='';
+  GAME.news.forEach(item=>{
+    const card=document.createElement('div');
+    card.className='news-card'; card.id=`card-${item.id}`; card.onclick=()=>toggleCard(item.id);
+    card.innerHTML=`
+      <div class="card-inner">
+        <div class="card-num">${item.id}</div>
+        <div class="card-body">
+          <div class="card-headline">${item.headline}</div>
+          <div class="card-meta">${item.source}</div>
+        </div>
+      </div>
+      <div class="checkmark">✓</div>
+      <div class="card-verdict fake">FALSA</div>
+      <div class="card-verdict real">REAL</div>`;
+    stack.appendChild(card);
+  });
+
+  updateHint();
+  show('game-area');
+}
+
+function toggleCard(id){
+  if(answered)return;
+  if(selected.has(id)){ selected.delete(id); document.getElementById(`card-${id}`).classList.remove('selected'); }
+  else{ selected.add(id); document.getElementById(`card-${id}`).classList.add('selected'); }
+  updateHint();
+}
+
+function updateHint(){
+  document.getElementById('btn-submit').disabled=false;
+  const hint=document.getElementById('submit-hint');
+  hint.textContent = selected.size===0
+    ? (GAME.fakeCount===0 ? 'Si crees que todas son reales, confirma sin seleccionar nada' : 'Selecciona la(s) noticia(s) que crees que son falsas')
+    : `${selected.size} seleccionada${selected.size>1?'s':''} — confirma cuando estés seguro`;
+}
+
+// ── SUBMIT ────────────────────────────────────────────────────────────────────
+async function submitAnswer(){
+  if(answered)return;
+  answered=true;
+  document.getElementById('btn-submit').disabled=true;
+
+  try {
+    const res = await fetch(`${API_BASE}/api/submit`,{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({selectedIds:[...selected]})
+    });
+    const result = await res.json();
+
+    // Revelar cartas
+    result.news.forEach(n=>{
+      const card=document.getElementById(`card-${n.id}`);
+      card.classList.remove('selected'); card.onclick=null; card.style.cursor='default';
+      card.querySelector('.checkmark').style.display='none';
+      if(n.isFake){ card.classList.add('rev-fake'); card.querySelector('.card-verdict.fake').style.display='block'; }
+      else        { card.classList.add('rev-real'); card.querySelector('.card-verdict.real').style.display='block'; }
+    });
+
+    const emojis=result.news.map(n=>(n.isFake===selected.has(n.id))?'✅':'❌').join('');
+    const shareStr=`FAKEO #${EDITION}\n${emojis}\nfakeo.es`;
+
+    // Guardar en localStorage
+    const todayKey=getTodayKey();
+    lsSet(`played:${todayKey}`,{perfect:result.perfect,ok:result.correct,err:result.wrong,emojis,mode:GAME.mode});
+
+    hide('game-area');
+    showResult(result, emojis, shareStr);
+
+  } catch(err){
+    console.error(err);
+    alert('Error enviando respuesta. Inténtalo de nuevo.');
+    answered=false;
+    document.getElementById('btn-submit').disabled=false;
+  }
+}
+
+// ── RESULT ────────────────────────────────────────────────────────────────────
+function showResult(result, emojis, shareStr){
+  const verdEl=document.getElementById('r-verdict'), subEl=document.getElementById('r-sub');
+  const {perfect,correct:ok,wrong:err}=result;
+
+  if(perfect){
+    verdEl.textContent='¡CORRECTO!'; verdEl.className='result-verdict win';
+    const msgs=['No te engañamos esta vez.','Radar antipatrañas: activo.','Impresionante. ¿O fue suerte?','La mentira no puede contigo.'];
+    subEl.textContent=msgs[Math.floor(Math.random()*msgs.length)];
+  } else if(ok>=2){
+    verdEl.textContent='¡CASI!'; verdEl.className='result-verdict partial';
+    subEl.textContent='Estuviste cerca. La realidad es más loca de lo que parece.';
+  } else {
+    verdEl.textContent='¡FALLASTE!'; verdEl.className='result-verdict lose';
+    const msgs=['La mentira estaba muy bien camuflada.','Vuelve mañana con más escepticismo.','¿Quién iba a pensar que eso era verdad?'];
+    subEl.textContent=msgs[Math.floor(Math.random()*msgs.length)];
+  }
+
+  document.getElementById('r-ok').textContent=ok;
+  document.getElementById('r-err').textContent=err;
+  document.getElementById('r-expl').innerHTML=`<strong>La explicación:</strong> ${result.explanation}`;
+  document.getElementById('r-share').textContent=`FAKEO #${EDITION}  ${emojis}`;
+  document.getElementById('r-share').dataset.full=shareStr;
+  show('result-section');
+  document.getElementById('result-section').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+function showAlreadyPlayed(r){
+  const box=document.getElementById('prev-box');
+  box.innerHTML=`
+    <div style="font-family:var(--font-head);font-size:24px;font-weight:900;color:${r.perfect?'var(--green)':'var(--red)'};margin-bottom:8px">${r.perfect?'¡Correcto!':r.ok>=2?'¡Casi!':'Fallado'}</div>
+    <div style="font-size:26px;margin-bottom:8px;letter-spacing:4px">${r.emojis}</div>
+    <div style="font-size:11px;color:var(--muted);letter-spacing:2px;text-transform:uppercase">${r.ok}/3 correctas · ${r.mode||''}</div>`;
+  show('already-played');
+}
+
+async function copyShare(){
+  const text=document.getElementById('r-share').dataset.full||document.getElementById('r-share').textContent;
+  try{ await navigator.clipboard.writeText(text); const b=document.querySelector('.btn-share'); b.textContent='✓ ¡Copiado!'; setTimeout(()=>b.textContent='📋 Copiar y compartir',2000); }catch{}
+}
+
+init();
+</script>
+</body>
+</html>
